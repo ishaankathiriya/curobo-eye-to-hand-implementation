@@ -1,0 +1,12 @@
+
+calib_capture*/
+*.png
+bbox.yaml
+cam_to_robot*.yml
+cam*_to_robot*.yml
+
+__pycache__/
+*.pyc
+.venv/
+
+.DS_Store

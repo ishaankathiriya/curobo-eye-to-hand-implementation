@@ -1,0 +1,25 @@
+# This project spans TWO separate Python environments -- see README.md.
+# Do not install everything into one environment; cuRobo's numpy 2.x
+# upgrade breaks numpy-1.x-compiled cv_bridge/opencv bindings.
+
+# --- System ROS 2 Python environment (for capture_calibration_data.py) ---
+# rclpy, cv_bridge, sensor_msgs -- installed via your ROS 2 distro's apt
+# packages, not pip. Typically already present with a ROS 2 desktop install:
+#   sudo apt install ros-<distro>-cv-bridge python3-opencv
+opencv-python
+pyyaml
+
+# --- cuRobo venv (for define_bounding_box.py, robot_pose_calibration.py,
+#     fix_urdf_joint_axes.py, compose_transforms.py) ---
+# curobo + torch: follow https://github.com/NVlabs/curobo installation
+# instructions, then additionally:
+#   pip install 'cuda-core[cu12]'   # match your CUDA toolkit
+scipy
+viser>=1.0
+opencv-python
+pyyaml
+numpy
+
+# compose_transforms.py's `retarget-camera-frame` subcommand additionally
+# needs rclpy + tf2_ros -- run it with system ROS 2 Python, not the venv,
+# same as the capture script.
