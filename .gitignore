@@ -8,5 +8,6 @@ cam*_to_robot*.yml
 __pycache__/
 *.pyc
 .venv/
+.vscode
 
 .DS_Store
