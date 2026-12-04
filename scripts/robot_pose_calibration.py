@@ -158,6 +158,29 @@ def invert_pose(position, quaternion):
     return t_inv.tolist(), q_inv.tolist()
 
 
+def quat_mul_wxyz(a, b):
+    w1, x1, y1, z1 = a
+    w2, x2, y2, z2 = b
+    return np.array([
+        w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+        w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+        w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+        w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+    ])
+
+
+def rpy_to_wxyz(roll, pitch, yaw):
+    cr, sr = np.cos(roll / 2), np.sin(roll / 2)
+    cp, sp = np.cos(pitch / 2), np.sin(pitch / 2)
+    cy, sy = np.cos(yaw / 2), np.sin(yaw / 2)
+    return np.array([
+        cr * cp * cy + sr * sp * sy,
+        sr * cp * cy - cr * sp * sy,
+        cr * sp * cy + sr * cp * sy,
+        cr * cp * sy - sr * sp * cy,
+    ])
+
+
 def save_pose(pose: Pose, out_path: str):
     pos = pose.position.squeeze().detach().cpu().numpy().tolist()
     quat = pose.quaternion.squeeze().detach().cpu().numpy().tolist()
@@ -364,10 +387,40 @@ def main():
     save_btn = viser._server.gui.add_button("Save Pose", color="orange")
     save_btn.on_click(lambda _: save_current_pose())
 
-    @robot_frame.on_update
-    def _(_):
+    def sync_from_frame():
         robot_mesh_handle.position = np.array(robot_frame.position)
         robot_mesh_handle.wxyz = np.array(robot_frame.wxyz)
+        state["last_pose"] = Pose(
+            position=torch.tensor([robot_frame.position], dtype=torch.float32),
+            quaternion=torch.tensor([robot_frame.wxyz], dtype=torch.float32),
+        )
+
+    @robot_frame.on_update
+    def _(_):
+        sync_from_frame()
+
+    fine = {"applied": np.zeros(6)}
+    fine_inputs = [
+        viser._server.gui.add_number(label, 0.0, step=step)
+        for label, step in (
+            ("Fine x (m)", 0.001), ("Fine y (m)", 0.001), ("Fine z (m)", 0.001),
+            ("Fine roll (deg)", 0.1), ("Fine pitch (deg)", 0.1), ("Fine yaw (deg)", 0.1),
+        )
+    ]
+
+    def apply_fine(_):
+        target = np.array([h.value for h in fine_inputs], dtype=float)
+        delta = target - fine["applied"]
+        fine["applied"] = target
+        if not np.any(delta):
+            return
+        robot_frame.position = np.array(robot_frame.position) + delta[:3]
+        q_inc = rpy_to_wxyz(*np.radians(delta[3:]))
+        robot_frame.wxyz = quat_mul_wxyz(q_inc, np.array(robot_frame.wxyz))
+        sync_from_frame()
+
+    for h in fine_inputs:
+        h.on_update(apply_fine)
 
     print("\n" + "=" * 60)
     print("INSTRUCTIONS:")
